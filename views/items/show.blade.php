@@ -10,8 +10,13 @@
     $transcriptText = $presentation['transcriptText'];
     $subjects = collect($presentation['subjects']);
     $primary = $presentation['primary'];
-    $active = $primary->first();
-    $activeAvailable = $active && \SSPM\Theme\MediaAccess::exists($active);
+    $recordings = $presentation['recordings'];
+    $indexedRecordings = $recordings->filter(fn ($recording) => $recording['chapters']);
+    $first = $recordings->first();
+    $active = $indexedRecordings->isNotEmpty() ? ($recordings->firstWhere('available') ?? $first) : $first;
+    $activeAvailable = $active['available'] ?? false;
+    $audioActive = ($active['kind'] ?? null) === 'audio';
+    $transcriptDownloads = auth()->check() ? $presentation['transcripts'] : collect();
 @endphp
 
 @section('content')
@@ -44,24 +49,30 @@
 
       <div class="story-player d-flex flex-column px-2 px-sm-0 justify-content-center align-items-center w-100">
         @if(in_array($item->item_type, ['audio', 'video']))
-          @if($primary->count() > 1)
+          @if($recordings->count() > 1)
             <label for="recording-select">Recording</label>
             <select id="recording-select" class="form-select mb-3">
-              @foreach($primary as $recording)
-                <option value="{{ \SSPM\Theme\MediaAccess::url($recording) }}" data-available="{{ \SSPM\Theme\MediaAccess::exists($recording) ? '1' : '0' }}">{{ $recording->metadata['label'] ?? $recording->filename }}</option>
+              @foreach($recordings as $recording)
+                <option value="{{ $recording['url'] }}" data-media-id="{{ $recording['media']->id }}" data-kind="{{ $recording['kind'] }}"
+                  data-available="{{ $recording['available'] ? '1' : '0' }}" @selected($recording['media']->id === $active['media']->id)>{{ $recording['media']->metadata['label'] ?? $recording['media']->filename }}</option>
               @endforeach
             </select>
           @endif
           <p id="playback-status" class="playback-status" role="status" aria-live="polite">{{ !$active ? 'No recording is available for this record.' : ($activeAvailable ? '' : 'The original recording is missing.') }}</p>
           @if($activeAvailable)
-            @if($item->item_type === 'audio')
-              <div class="story-audio d-flex flex-column position-relative z-1">
-                <audio id="story-player" preload="metadata" data-available="1" src="{{ \SSPM\Theme\MediaAccess::url($active) }}"></audio>
+            @if($recordings->contains('kind', 'video'))
+              <video id="story-player" @if(!$audioActive) controls @endif @if($audioActive) hidden @endif
+                class="w-100 rounded-2" preload="metadata" data-available="1" data-media-id="{{ $active['media']->id }}" src="{{ $active['url'] }}"></video>
+            @else
+              <audio id="story-player" preload="metadata" data-available="1" data-media-id="{{ $active['media']->id }}" src="{{ $active['url'] }}"></audio>
+            @endif
+            @if($recordings->contains('kind', 'audio'))
+              <div class="story-audio d-flex flex-column position-relative z-1" @if(!$audioActive) hidden @endif>
                 @include('partials.audio-waveform')
                 <label for="audio-dur-slider" class="visually-hidden">Recording position</label>
                 <input id="audio-dur-slider" type="range" class="audio-dur-slider z-4 mt-5 mb-2 position-relative" value="0" step=".25" min="0" max="100" disabled>
               </div>
-              <div class="audio-settings d-flex position-relative gap-5 justify-content-center align-items-center pt-8">
+              <div class="audio-settings d-flex position-relative gap-5 justify-content-center align-items-center pt-8" @if(!$audioActive) hidden @endif>
                 <span class="audio-time curr fs-md">0:00</span>
                 <span class="audio-time full fs-md">—</span>
                 <button type="button" class="audio-btn audio-reverse position-relative" aria-label="Back 30 seconds" disabled>
@@ -80,13 +91,11 @@
                   </svg>
                 </button>
               </div>
-            @else
-              <video id="story-player" controls class="w-100 rounded-2" preload="metadata" data-available="1" src="{{ \SSPM\Theme\MediaAccess::url($active) }}"></video>
             @endif
           @endif
           <div class="recording-downloads mt-3 d-flex flex-column gap-2">
-            @foreach($primary as $recording)
-              @if(\SSPM\Theme\MediaAccess::exists($recording))<a href="{{ \SSPM\Theme\MediaAccess::url($recording, true) }}" download="{{ $recording->filename }}">Download original recording: {{ $recording->filename }}</a>@endif
+            @foreach($recordings as $recording)
+              @if($recording['download'])<a href="{{ $recording['download'] }}" download="{{ $recording['media']->filename }}">Download original recording: {{ $recording['media']->filename }}</a>@endif
             @endforeach
           </div>
         @else
@@ -117,6 +126,25 @@
     <div class="row content selected overview mt-7" role="tabpanel">
       <div class="col-12 col-lg-5 col-xl-4">
         <div class="overview-items mb-5 mb-lg-0 px-2 py-2 overflow-y-auto rounded-2 d-flex flex-column justify-content-start align-items-start bg-grey-extralight">
+          @if($indexedRecordings->isNotEmpty())
+            @foreach($indexedRecordings as $recording)
+              @if($indexedRecordings->count() > 1)
+                <h5 class="fs-md grotesk-mono-bold px-3 pt-3">{{ $recording['media']->metadata['label'] ?? $recording['media']->filename }}</h5>
+              @endif
+              @foreach($recording['chapters'] as $chapter)
+                <button type="button" class="overview-item chapter-item py-3 text-start" data-chapter-recording="{{ $recording['media']->id }}"
+                  data-start="{{ $chapter['start'] }}" data-end="{{ $chapter['end'] }}" @disabled(!$recording['available'])>
+                  <span class="item-timestamp">[{{ gmdate('H:i:s', (int) $chapter['start']) }}]</span>
+                  <span class="chapter-title fs-lg grotesk-mono-bold d-block">{{ $chapter['title'] }}</span>
+                  @if($chapter['keywords'])
+                    <span class="tags-wrap mt-2 d-flex flex-wrap gap-2">
+                      @foreach($chapter['keywords'] as $keyword)<span class="tag fs-body text-white">{{ $keyword }}</span>@endforeach
+                    </span>
+                  @endif
+                </button>
+              @endforeach
+            @endforeach
+          @else
           @forelse($segments as $segment)
             <button type="button" class="overview-item py-3 border-0 text-start bg-transparent" data-start="{{ $segment['start'] ?? '' }}">
               <span class="item-timestamp">{{ $segment['start'] !== null ? '[' . gmdate('H:i:s', (int) $segment['start']) . ']' : '' }}</span>
@@ -135,6 +163,7 @@
               @endif
             </div>
           @endforelse
+          @endif
         </div>
       </div>
       <div class="col-12 col-lg-7 col-xl-8">
@@ -175,14 +204,14 @@
         </div>
         @endif
         <div class="transcript-downloads mt-4 d-flex gap-2 flex-column">
-          @foreach($presentation['transcripts'] as $transcript)
+          @foreach($transcriptDownloads as $transcript)
             @if(\SSPM\Theme\MediaAccess::exists($transcript))
               <a href="{{ \SSPM\Theme\MediaAccess::url($transcript, true) }}" download="{{ $transcript->filename }}">Download transcript: {{ $transcript->filename }}</a>
             @else
               <p>Transcript original missing: {{ $transcript->filename }}</p>
             @endif
           @endforeach
-          @if(!$transcriptText && $segments->isEmpty() && $presentation['transcripts']->isEmpty())<p>No transcript is available for this record.</p>@endif
+          @if(!$transcriptText && $segments->isEmpty() && $transcriptDownloads->isEmpty())<p>No transcript is available for this record.</p>@endif
         </div>
       </div>
     </div>
@@ -201,6 +230,9 @@
               @endforeach
             </div>
           </div>
+        @endif
+        @if($presentation['transcriptDownload'])
+          <a class="d-inline-block mt-4" href="{{ $presentation['transcriptDownload'] }}" download>Download original transcript</a>
         @endif
         <div class="resource-downloads my-5">
           @forelse($presentation['resources'] as $resource)

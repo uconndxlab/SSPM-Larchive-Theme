@@ -12,6 +12,7 @@ use App\Models\Term;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use SSPM\Theme\ArchivePresentation;
 use SSPM\Theme\MediaAccess;
@@ -26,6 +27,7 @@ class ArchiveIntegrationTest extends TestCase
         parent::setUp();
         require_once public_path('themes/SSPM-Larchive-Theme/src/bootstrap.php');
         Storage::fake('public');
+        Storage::fake('transcripts');
         SiteSetting::set('active_theme', 'sspm');
         (new AppServiceProvider($this->app))->boot();
     }
@@ -92,6 +94,7 @@ class ArchiveIntegrationTest extends TestCase
         $this->assertNull($card['duration']);
         $this->assertNull($card['image']);
         $this->get(route('items.show', $item))->assertOk()->assertSee('The original recording is missing.')
+            ->assertSee('No transcript is available for this record.')
             ->assertDontSee('audio-temp')->assertDontSee('audio-waveform')->assertDontSee('story-portrait.png')->assertDontSee('resource-img-');
     }
 
@@ -141,6 +144,7 @@ class ArchiveIntegrationTest extends TestCase
 
     public function test_transcripts_support_txt_vtt_srt_ohms_and_binary_downloads_without_writes(): void
     {
+        $this->actingAs(User::factory()->create(['role' => 'contributor']));
         $fixtures = [
             'txt' => ['Narrator (01:02): Actual words', 62],
             'vtt' => ["WEBVTT\n\n00:01:02.500 --> 00:01:05.000\nActual words\n", 62.5],
@@ -197,7 +201,7 @@ class ArchiveIntegrationTest extends TestCase
         $this->assertTrue(MediaAccess::allowed($login));
         $this->assertFalse(MediaAccess::allowed($hidden));
         $this->actingAs(User::factory()->create(['role' => 'curator']));
-        $this->assertTrue(MediaAccess::allowed($hidden));
+        $this->assertFalse(MediaAccess::allowed($hidden));
         $this->assertTrue(MediaAccess::allowed($private));
         $this->assertTrue(MediaAccess::allowed($draft));
     }
@@ -215,6 +219,8 @@ class ArchiveIntegrationTest extends TestCase
         $this->assertNull($cards[0]['image']);
         $this->get(route('items.show', $item))->assertOk()->assertDontSee('Private transcript contents')->assertDontSee('hidden.txt')->assertDontSee('hidden.jpg');
         $this->actingAs(User::factory()->create(['role' => 'curator']));
+        $this->get(route('items.show', $item))->assertOk()->assertDontSee('Private transcript contents')->assertDontSee('hidden.jpg');
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
         $this->get(route('items.show', $item))->assertOk()->assertSee('Private transcript contents')->assertSee('hidden.jpg');
     }
 
@@ -232,5 +238,100 @@ class ArchiveIntegrationTest extends TestCase
                 $this->get(route('items.show', $item))->assertSee('src="'.MediaAccess::url($primary).'"', false);
             }
         }
+    }
+
+    public function test_brooks_chapter_file_renders_ten_chapters_beside_the_full_transcript(): void
+    {
+        $sample = getenv('SSPM_CHAPTER_VTT');
+        if (! $sample || ! is_readable($sample)) {
+            $this->markTestSkipped('Set SSPM_CHAPTER_VTT to the supplied Brooks chapter file.');
+        }
+
+        $item = $this->item(['id' => 17, 'title' => 'Kevin Brooks']);
+        $recording = $this->media($item, 'recording.wav', ['mime_type' => 'audio/wav', 'duration_seconds' => 2227.5]);
+        $original = $this->wordTranscript($item);
+        $this->media($item, 'archive-photo.jpg', ['metadata' => ['role' => 'supplemental']]);
+        $this->uploadChapters($item, $recording, file_get_contents($sample));
+        $response = $this->get(route('items.show', $item))->assertOk()
+            ->assertSee('Childhood faith and coming to Islam')
+            ->assertSee('Closing thoughts: religion and caring for the community')
+            ->assertSee('[00:34:29]')
+            ->assertSee('Childhood memories')
+            ->assertSee("Narrator: Café <literal>\n\nInterviewer: Closing words.")
+            ->assertSee('archive-photo.jpg')
+            ->assertSee(route('transcripts.download', $original))
+            ->assertDontSee('>Ramadan</span>', false)
+            ->assertDontSee('chapter-indexes/')
+            ->assertDontSee(' autoplay', false);
+        $this->assertSame(10, substr_count($response->getContent(), 'data-chapter-recording="'.$recording->id.'"'));
+        $this->get(route('transcripts.download', $original))->assertOk()->assertDownload('interview.docx');
+    }
+
+    public function test_word_text_without_chapters_keeps_paragraphs_without_inventing_cues(): void
+    {
+        $item = $this->item();
+        $this->wordTranscript($item);
+        $this->get(route('items.show', $item))->assertOk()
+            ->assertSee("Narrator: Café <literal>\n\nInterviewer: Closing words.")
+            ->assertDontSee('<literal>', false)
+            ->assertDontSee('data-chapter-recording=', false)
+            ->assertDontSee('class="segment-seek', false);
+    }
+
+    public function test_multiple_recordings_and_protected_content_use_the_core_routes(): void
+    {
+        $item = $this->item();
+        $public = $this->media($item, 'part-one.wav', ['mime_type' => 'audio/wav']);
+        $second = $this->media($item, 'part-two.mp4', [
+            'mime_type' => 'video/mp4', 'metadata' => ['role' => 'supplemental', 'visibility' => 'authenticated'],
+        ]);
+        $this->wordTranscript($item, ['visibility' => 'authenticated']);
+        $resource = $this->media($item, 'restricted-letter.pdf', ['metadata' => ['role' => 'supplemental', 'visibility' => 'authenticated']]);
+        $this->uploadChapters($item, $public, "WEBVTT\n\n00:01.000 --> 00:05.000\nPublic chapter\n");
+        $this->uploadChapters($item, $second, "WEBVTT\n\n00:07.250 --> 00:12.500\nPart two <chapter>\nKeywords New: Proposed term\n");
+
+        $this->actingAs(User::factory()->create(['role' => 'contributor']));
+        $this->get(route('items.show', $item))->assertOk()
+            ->assertSee('data-chapter-recording="'.$public->id.'"', false)
+            ->assertSee('data-chapter-recording="'.$second->id.'"', false)
+            ->assertSee('data-start="7.25" data-end="12.5"', false)
+            ->assertSee('Part two <chapter>')
+            ->assertDontSee('Part two <chapter>', false)
+            ->assertDontSee('Proposed term')
+            ->assertSee(route('media.stream', $resource))
+            ->assertSee(route('media.stream', $second))
+            ->assertDontSee('/storage/'.$resource->path)
+            ->assertDontSee('/storage/'.$second->path);
+
+        auth()->logout();
+        $this->get(route('items.show', $item))->assertOk()
+            ->assertSee('Public chapter')
+            ->assertDontSee('Part two')
+            ->assertDontSee('Interviewer: Closing words.')
+            ->assertDontSee('restricted-letter.pdf')
+            ->assertDontSee('Download original transcript');
+        $this->get(route('media.stream', $resource))->assertForbidden();
+        $this->get(route('media.stream', $second))->assertForbidden();
+    }
+
+    private function wordTranscript(Item $item, array $metadata = []): Media
+    {
+        $media = $this->media($item, 'interview.docx', [
+            'is_transcript' => true, 'format' => 'docx', 'metadata' => $metadata,
+            'mime_type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'transcript_text' => "Narrator: Café <literal>\n\nInterviewer: Closing words.",
+        ], 'Fixture original');
+        $item->update(['transcript_id' => $media->id]);
+
+        return $media;
+    }
+
+    private function uploadChapters(Item $item, Media $recording, string $vtt): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->post(route('items.chapters.store', $item), [
+                'recording_id' => $recording->id,
+                'chapter_index' => UploadedFile::fake()->createWithContent('chapter-index.vtt', $vtt),
+            ])->assertRedirect(route('items.edit', $item))->assertSessionHasNoErrors();
     }
 }
