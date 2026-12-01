@@ -26,12 +26,7 @@ class MediaAccess
             return false;
         }
 
-        return match ($media->metadata['visibility'] ?? 'public') {
-            'public' => true,
-            'authenticated' => auth()->check(),
-            'hidden' => Gate::allows('update', $item),
-            default => false,
-        };
+        return $media->isVisibleTo(auth()->user());
     }
 
     public static function exists(Media $media): bool
@@ -55,7 +50,10 @@ class MediaAccess
             return route('transcripts.download', $media);
         }
 
-        if (! $download && in_array(self::kind($media), ['audio', 'video'])) {
+        $item = $media->item;
+        if ((! $download && in_array(self::kind($media), ['audio', 'video']))
+            || $item?->status !== 'published' || $item?->visibility !== 'public'
+            || ($media->metadata['visibility'] ?? 'public') !== 'public') {
             return route('media.stream', $media);
         }
 

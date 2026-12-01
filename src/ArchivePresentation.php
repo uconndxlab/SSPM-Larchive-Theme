@@ -4,6 +4,7 @@ namespace SSPM\Theme;
 
 use App\Models\Exhibit;
 use App\Models\Item;
+use App\Support\OralHistory;
 use Illuminate\Support\Facades\Storage;
 
 class ArchivePresentation
@@ -56,7 +57,8 @@ class ArchivePresentation
         $attachments->each(fn ($m) => $m->setRelation('item', $item));
         $attachments = $attachments->filter(fn ($m) => MediaAccess::allowed($m));
         $transcripts = $attachments->filter(fn ($m) => $m->is_transcript || $m->id === $item->transcript_id);
-        if ($item->transcript && ! $transcripts->contains('id', $item->transcript_id) && MediaAccess::allowed($item->transcript)) {
+        if ($item->transcript && $item->transcript->item_id === $item->id
+            && ! $transcripts->contains('id', $item->transcript_id) && MediaAccess::allowed($item->transcript)) {
             $transcripts = $transcripts->push($item->transcript);
         }
         $primary = $attachments->filter(fn ($m) => ! $m->is_transcript && $m->id !== $item->transcript_id
@@ -71,19 +73,42 @@ class ArchivePresentation
         // Keep legacy media metadata as a fallback for items not yet backfilled.
         $duration = self::seconds($metadata['oh.duration'] ?? null)
             ?? self::seconds($primary->first()?->metadata['duration'] ?? $primary->first()?->meta['duration'] ?? null);
+        $showRecordings = $withTranscripts && in_array($item->item_type, ['audio', 'video'], true);
+        $oralHistory = $showRecordings ? OralHistory::forItem($item)
+            : ['recordings' => [], 'transcript' => null];
+        $transcript = $oralHistory['transcript'];
+        $coreRecordings = collect($oralHistory['recordings'])->keyBy(fn ($recording) => $recording['media']->id);
+        $indexedMedia = $coreRecordings->filter(fn ($recording) => $recording['chapters'])->pluck('media');
+        $playerMedia = $showRecordings ? $primary->merge($indexedMedia) : collect();
+        $recordings = $playerMedia->map(function ($media) use ($coreRecordings) {
+            $recording = $coreRecordings->get($media->id);
+            $onPublicDisk = MediaAccess::exists($media);
+            // The protected stream resolves configured archive storage at request time.
+            $available = $onPublicDisk || ($recording && config('media.disk', 'public') !== 'public');
+
+            return [
+                'media' => $media,
+                'kind' => MediaAccess::kind($media),
+                'url' => $recording['playback_url'] ?? MediaAccess::url($media),
+                'available' => $available,
+                'download' => $onPublicDisk ? MediaAccess::url($media, true) : ($available ? $recording['playback_url'] : null),
+                'chapters' => $recording['chapters'] ?? [],
+            ];
+        })->values();
+
         $segments = [];
-        foreach ($withTranscripts ? $transcripts : [] as $transcript) {
-            if (! MediaAccess::exists($transcript)) {
+        foreach ($withTranscripts ? $transcripts : [] as $sourceMedia) {
+            if (! MediaAccess::exists($sourceMedia)) {
                 continue;
             }
-            $normalized = clone $transcript;
-            $normalized->path = MediaAccess::path($transcript->path);
+            $normalized = clone $sourceMedia;
+            $normalized->path = MediaAccess::path($sourceMedia->path);
             $source = TranscriptSources::create($normalized);
             foreach ($source?->segments() ?? [] as $segment) {
                 $segments[] = $segment + ['title' => null, 'synopsis' => null, 'keywords' => [], 'start' => null];
             }
         }
-        if ($withTranscripts && ! $segments && ! empty($item->ohms_json['segments'])) {
+        if (! $segments && ! empty($transcript['ohms_index'])) {
             $segments = (new OhmsTranscriptSource($item))->segments();
         }
 
@@ -96,7 +121,8 @@ class ArchivePresentation
             'duration' => $duration === null ? null : $duration / 60,
             'mediaAvailable' => $primary->contains(fn ($m) => MediaAccess::exists($m)),
             'primary' => $primary, 'resources' => $resources, 'transcripts' => $transcripts,
-            'segments' => $segments, 'transcriptText' => $item->ohms_json['transcript'] ?? null,
+            'segments' => $segments, 'transcriptText' => $transcript['text'] ?? null,
+            'recordings' => $recordings, 'transcriptDownload' => $transcript['download_url'] ?? null,
         ];
     }
 
@@ -112,7 +138,7 @@ class ArchivePresentation
         }
 
         $cards = $items->with(self::RELATIONS)->orderBy('id')->get()
-            ->map(fn ($item) => collect($this->item($item, false))->except(['primary', 'resources', 'transcripts', 'segments', 'transcriptText'])->all());
+            ->map(fn ($item) => collect($this->item($item, false))->except(['primary', 'resources', 'transcripts', 'segments', 'transcriptText', 'recordings', 'transcriptDownload'])->all());
         $exhibit = Exhibit::published()->visibleTo(auth()->user())->where('featured', true)->orderBy('sort_order')->orderBy('id')->first();
         $featuredExhibit = null;
         if ($exhibit) {

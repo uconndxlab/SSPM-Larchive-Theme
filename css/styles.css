@@ -1321,6 +1321,30 @@ footer form {
   background: var(--colors-grey-light);
 }
 
+.chapter-item {
+  background: transparent;
+  border: 0;
+  color: var(--colors-grey-dark);
+  overflow-wrap: anywhere;
+}
+
+.chapter-item span.item-timestamp {
+  position: static;
+  display: block;
+}
+
+.chapter-item[aria-current="true"] {
+  background: var(--colors-grey-light);
+  box-shadow: inset 3px 0 var(--colors-purple);
+}
+
+.chapter-item:focus-visible {
+  outline: 2px solid var(--colors-purple);
+  outline-offset: -2px;
+}
+
+.story-player [hidden] { display: none !important; }
+
 .tag {
   padding: 5px 12px 5px 12px;
   background: var(--colors-purple);
