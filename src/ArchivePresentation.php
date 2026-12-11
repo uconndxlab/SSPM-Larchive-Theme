@@ -5,6 +5,7 @@ namespace SSPM\Theme;
 use App\Models\Exhibit;
 use App\Models\Item;
 use App\Support\OralHistory;
+use Illuminate\Database\Eloquent\Collection as ModelCollection;
 use Illuminate\Support\Facades\Storage;
 
 class ArchivePresentation
@@ -137,8 +138,7 @@ class ArchivePresentation
             $items->published();
         }
 
-        $cards = $items->with(self::RELATIONS)->orderBy('id')->get()
-            ->map(fn ($item) => collect($this->item($item, false))->except(['primary', 'resources', 'transcripts', 'segments', 'transcriptText', 'recordings', 'transcriptDownload'])->all());
+        $browser = $this->browse($items->orderBy('id')->get());
         $exhibit = Exhibit::published()->visibleTo(auth()->user())->where('featured', true)->orderBy('sort_order')->orderBy('id')->first();
         $featuredExhibit = null;
         if ($exhibit) {
@@ -150,8 +150,16 @@ class ArchivePresentation
             ];
         }
 
-        return ['archiveCards' => $cards->all(), 'categories' => $cards->pluck('categories')->flatten()->unique()->sort()->values(),
+        return $browser + ['featuredExhibit' => $featuredExhibit];
+    }
+
+    public function browse(ModelCollection $items): array
+    {
+        $cards = $items->loadMissing(self::RELATIONS)
+            ->map(fn ($item) => collect($this->item($item, false))->except(['primary', 'resources', 'transcripts', 'segments', 'transcriptText', 'recordings', 'transcriptDownload'])->all());
+
+        return ['archiveCards' => $cards->values()->all(), 'categories' => $cards->pluck('categories')->flatten()->unique()->sort()->values(),
             'languages' => $cards->pluck('languages')->flatten()->unique()->sort()->values(),
-            'durationMax' => max(60, ceil($cards->max('duration') ?? 0)), 'featuredExhibit' => $featuredExhibit];
+            'durationMax' => max(60, ceil($cards->max('duration') ?? 0))];
     }
 }

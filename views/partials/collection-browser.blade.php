@@ -1,4 +1,4 @@
-<section class="container collection-browser" id="collections">
+<section class="container collection-browser" id="collections" aria-label="{{ $browserLabel ?? 'Browse stories' }}">
   <div class="archive-split">
     <div class="collection-sidebar">
 
