@@ -9,13 +9,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const chapters = [...document.querySelectorAll('[data-chapter-recording]')].map(button => ({
     button, recording: button.dataset.chapterRecording, start: Number(button.dataset.start), end: Number(button.dataset.end),
   }));
-  const resizeTimeline = () => {
-    if (!timeline) return;
-    const width = window.innerWidth;
-    timeline.setAttribute('width', width > 1600 ? '800' : width > 900 ? '750' : width > 800 ? '650' : width > 650 ? '600' : width > 550 ? '450' : '400');
-  };
-  resizeTimeline();
-  window.addEventListener('resize', resizeTimeline);
   const play = document.querySelector('.audio-toggle');
   const back = document.querySelector('.audio-reverse');
   const forward = document.querySelector('.audio-forward');
@@ -41,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!play) return;
     play.setAttribute('aria-pressed', String(!player.paused));
     play.setAttribute('aria-label', player.paused ? 'Play' : 'Pause');
-    play.querySelector('.audio-toggle-icon').innerHTML = `<i class="bi bi-${player.paused ? 'play' : 'pause'}-circle fs-head"></i>`;
+    play.querySelector('.audio-toggle-icon').innerHTML = `<i class="bi bi-${player.paused ? 'play' : 'pause'}-circle"></i>`;
   };
   const update = () => {
     const ready = seekable();

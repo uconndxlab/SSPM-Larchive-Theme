@@ -12,7 +12,7 @@
 
     <!-- Theme CSS (provided by theme package) -->
     <link rel="stylesheet" href="{{ \App\Support\Theme::asset('css/extended-bootstrap.css') }}">
-    <link rel="stylesheet" href="{{ \App\Support\Theme::asset('css/styles.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\Theme::asset('css/styles.css') }}?v={{ filemtime(public_path('themes/SSPM-Larchive-Theme/css/styles.css')) }}">
 
     <!-- Bootstrap icons (used by theme) -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
@@ -21,8 +21,8 @@
 </head>
 <body class="@yield('body_class')" data-items-url="{{ route('items.index') }}">
     {{-- SSPM-style header/navigation (theme-provided) --}}
-    <header class="bg-white">
-        <div class="d-flex justify-content-between flex-wrap align-items-center py-2 container">
+    <header class="site-header bg-white">
+        <div class="d-flex justify-content-between flex-wrap align-items-center column-gap-3 py-3 container">
             @php
                 $themeInfo = \App\Support\Theme::get(\App\Support\Theme::active());
                 $themeFolder = $themeInfo['folder'] ?? \App\Support\Theme::active();
@@ -43,32 +43,33 @@
 
             <a class="d-flex align-items-end text-decoration-none pointer" href="{{ route('home') }}">
                 @if($logoPath)
-                    <img src="{{ asset($logoPath) }}" alt="{{ config('app.name') }}" style="height:56px; object-fit:contain;" />
+                    <img class="museum-logo" src="{{ asset($logoPath) }}" alt="{{ config('app.name') }}" />
                 @else
-                    <h1 class="grotesk-mono-bold letters-tight head-h1 fs-head text-grey">SING<span style="margin-left: 4px">SING</span></h1>
-                    <span class="grotesk-mono-bold letters-tight head-prison fs-md text-grey ms-1">
-                        <span style="letter-spacing: 2px">PRISON</span>
+                    <h1 class="letters-tight head-h1 fs-head text-grey">SING<span style="margin-left: 4px">SING</span></h1>
+                    <span class="letters-tight head-prison fs-md text-grey ms-1">
+                        PRISON
                         <br />
-                        <span style="letter-spacing: 1px">MUSEUM</span>
+                        MUSEUM
                     </span>
                 @endif
             </a>
 
             <div class="admin-info position-relative d-flex align-items-center gap-2">
                 @auth
-                    <span class="admin-name ms-0 ms-sm-auto grotesk-mono-reg">{{ Auth::user()->name }}</span>
-                    <span class="admin-title author ms-0 me-auto ms-sm-auto me-sm-auto grotesk-mono-bold text-white rounded-1 py-1 px-2">{{ Auth::user()->isAdmin() ? 'Admin' : (Auth::user()->isContributor() ? 'Author' : 'User') }}</span>
+                    <span class="admin-name ms-0 ms-sm-auto">{{ Auth::user()->name }}</span>
+                    <span class="admin-title author ms-0 me-auto ms-sm-auto me-sm-auto text-white rounded-1 py-1 px-2">{{ Auth::user()->isAdmin() ? 'Admin' : (Auth::user()->isContributor() ? 'Author' : 'User') }}</span>
                 @endauth
 
                 <button type="button" class="rounded-2 pointer hamburg-wrap bg-off-white d-flex justify-content-center align-items-center" aria-label="Open navigation" aria-expanded="false">
-                    <i class="bi bi-list text-grey fs-1" aria-hidden="true"></i>
+                    <i class="bi bi-list text-grey fs-4" aria-hidden="true"></i>
                 </button>
 
                 {{-- Theme navigation; header.js controls its open state. --}}
-                <div class="hamburg-popup position-absolute bg-off-white">
+                <div class="hamburg-popup position-absolute bg-white">
                     <div class="list-unstyled hamburg-menu mb-0 w-100">
                         <a tabindex="-1" class="w-100 h-100 d-block text-grey text-decoration-none fs-md-sm text-start px-4 py-2 pointer" href="{{ route('home') }}">Home</a>
-                        <a tabindex="-1" class="w-100 h-100 d-block text-grey text-decoration-none fs-md-sm text-start px-4 py-2 pointer" href="{{ route('exhibits.index') }}">Exhibitions</a>
+                        <a tabindex="-1" class="d-block text-grey text-decoration-none px-4 py-2" href="{{ route('items.index') }}">Full archive</a>
+                        <a tabindex="-1" class="d-block text-grey text-decoration-none px-4 py-2" href="{{ route('exhibits.index') }}">Exhibitions</a>
                         @guest
                             <a tabindex="-1" class="w-100 h-100 d-block text-grey text-decoration-none fs-md-sm text-start px-4 py-2 pointer" href="{{ route('login') }}">Admin Login</a>
                         @else
@@ -82,7 +83,7 @@
                             @endif
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
-                                <button tabindex="-1" type="submit" class="w-100 d-block text-grey fs-md-sm text-start px-4 py-2 pointer border-0 bg-transparent">Logout</button>
+                                <button tabindex="-1" type="submit" class="w-100 d-block text-grey fs-md-sm text-start px-4 py-2 pointer border-0">Logout</button>
                             </form>
                         @endguest
                     </div>
@@ -99,37 +100,32 @@
     </main>
 
     {{-- Simple footer copied from theme assets (keeps look consistent) --}}
-    <footer class="container-fluid bg-grey-dark py-9 ps-2 ps-md-5 px-lx-5 text-white">
-        <div class="w-100 w-md-75 m-auto ps-3 ps-md-2 d-flex flex-column justify-content-between gap-4">
-            <div class="d-flex align-items-end footer-title">
-                @if($logoPath)
-                    <img src="{{ asset($logoPath) }}" alt="{{ config('app.name') }}" style="height:56px; width:auto; object-fit:contain; filter: grayscale(1) brightness(0) invert(1);" />
-                @else
-                    <h1 class="grotesk-mono-bold letters-tight head-h1 fs-xl text-white">SING<span style="margin-left: 5px">SING</span></h1>
-                    <span class="grotesk-mono-reg letters-tight foot-prison fs-sm text-white ms-1">
-                        <span style="letter-spacing: 2px">PRISON</span>
-                        <br />
-                        <span style="letter-spacing: 1px">MUSEUM</span>
-                    </span>
-                @endif
-            </div>
-
-            <div class="row">
-                <div class="col-12 col-md-4 my-3 my-md-0 order-1">
-                    <div>
-                        <h4 class="grotesk-reg fs-footer-bold mb-0">Address<br /></h4>
-                        <span class="grotesk-reg fs-body">Sing Sing Prison Museum Office<br />30 State Street <br />Ossing, New York 10562</span>
+    <footer class="site-footer bg-grey-dark text-white">
+        <div class="container">
+            <div class="row gx-lg-5 gy-4">
+                <div class="col-12 col-md-4">
+                    <div class="footer-title">
+                        @if($logoPath)
+                            <img class="museum-logo" src="{{ asset($logoPath) }}" alt="{{ config('app.name') }}">
+                        @else
+                            <span class="fs-lg">Sing Sing Prison Museum</span>
+                        @endif
+                    </div>
+                    <div class="footer-contact">
+                        <h2 class="footer-heading">Address</h2>
+                        <address>Sing Sing Prison Museum Office<br>30 State Street<br>Ossing, New York 10562</address>
                     </div>
 
-                    <div class="mt-4">
-                        <h4 class="grotesk-reg mt-4 mt-md-0 fs-footer-bold mb-0">Telephone<br /></h4>
-                        <span class="grotesk-reg fs-body">+1 914-236-5407</span>
+                    <div class="footer-contact">
+                        <h2 class="footer-heading">Telephone</h2>
+                        <a class="footer-link" href="tel:+19142365407">+1 914-236-5407</a>
                     </div>
                 </div>
 
-                <div class="col-12 col-md-4 my-3 my-md-0 order-4 order-md-2">
-                    <div class="w-100 w-md-75 h-100 ps-md-0 mt-md-0 m-auto d-flex flex-column justify-content-between">
-                        <ul class="list-unstyled footer-ul grotesk-reg fs-body d-flex d-md-block flex-wrap gap-4 pe-2">
+                <div class="col-12 col-md-4">
+                    <h2 class="footer-heading">Explore</h2>
+                    <div>
+                        <ul class="list-unstyled footer-ul mb-4">
                             <li><a href="{{ route('home') }}#collections" class="footer-link">Full Archive</a></li>
                             <li><a href="{{ route('exhibits.index') }}" class="footer-link">Exhibitions</a></li>
                             <li><a href="#" class="footer-link">About The Project</a></li>
@@ -147,13 +143,13 @@
                     </div>
                 </div>
 
-                <div class="col-12 col-md-4 my-3 my-md-0 ps-3 ps-md-0 order-2">
-                    <div class="w-100 foot-item-wrap w-md-75 m-auto d-flex flex-column justify-content-center">
-                        <h4 class="grotesk-reg w-fit fs-footer-bold mb-3">Newsletter Sign Up</h4>
+                <div class="col-12 col-md-4">
+                    <div>
+                        <h2 class="footer-heading">Newsletter sign-up</h2>
                         <form action="#" method="post" class="d-flex flex-column">
                             <label for="email" class="w-fit grotesk-reg fs-body">Email Address</label>
-                            <input type="email" id="email" name="email" class="w-75 ms-0 border-0 rounded-2 py-2">
-                            <button class="py-3 px-4 bg-purple border-0 rounded-2 mt-4 text-white fs-4 text-decoration-none full-button">GET IN TOUCH <i class="bi bi-arrow-right-short"></i></button>
+                            <input type="email" id="email" name="email" class="w-100 border-0 rounded-2 px-3 py-2">
+                            <button class="full-button bg-purple mt-4 text-white">Get in touch <i class="bi bi-arrow-right-short" aria-hidden="true"></i></button>
                         </form>
                     </div>
                 </div>
@@ -173,7 +169,7 @@
 
     <!-- Theme scripts (loaded after core libs) -->
     <script src="{{ \App\Support\Theme::asset('js/header.js') }}"></script>
-    <script src="{{ \App\Support\Theme::asset('js/main.js') }}"></script>
+    <script src="{{ \App\Support\Theme::asset('js/main.js') }}?v={{ filemtime(public_path('themes/SSPM-Larchive-Theme/js/main.js')) }}"></script>
 
     @stack('scripts')
 </body>

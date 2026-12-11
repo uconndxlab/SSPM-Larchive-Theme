@@ -1,4 +1,4 @@
-          <svg width="1045" height="75" viewBox="0 0 1045 75" class="audio-timeline d-none d-sm-block" id="audio-timeline" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg width="1045" height="75" viewBox="0 0 1045 75" class="audio-timeline" id="audio-timeline" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
           <line x1="2.5" y1="-2.5" x2="14.4292" y2="-2.5" transform="matrix(0 1 1 0 5 28.8883)" stroke="url(#paint0_linear_434_1741)" stroke-width="5" stroke-linecap="round"/>
           <line x1="2.5" y1="-2.5" x2="40.603" y2="-2.5" transform="matrix(0 1 1 0 15 15.8015)" stroke="url(#paint1_linear_434_1741)" stroke-width="5" stroke-linecap="round"/>
           <line x1="2.5" y1="-2.5" x2="37.6463" y2="-2.5" transform="matrix(0 1 1 0 25 17.2798)" stroke="url(#paint2_linear_434_1741)" stroke-width="5" stroke-linecap="round"/>
