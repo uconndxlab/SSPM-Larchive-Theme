@@ -5,19 +5,19 @@
 @section('content')
 <section class="container mb-10 workspace-page">
   <nav class="selections admin mt-5 d-flex flex-wrap text-black justify-content-start align-items-center gap-3 pb-2" aria-label="Workspace sections">
-    <a class="archive grotesk-mono-bold selected" href="{{ route('admin.items.workspace') }}" aria-current="page">Archive</a>
+    <a class="archive selected" href="{{ route('admin.items.workspace') }}" aria-current="page">Archive</a>
     @if(Auth::user()->isAdmin())
-      <a class="exhibitions grotesk-mono-bold" href="{{ route('exhibits.index') }}">Exhibitions</a>
-      <a class="pending-approval grotesk-mono-bold" href="{{ route('admin.items.workspace', ['status' => 'in_review']) }}">Pending Approval <span class="workspace-count">{{ $statusCounts['in_review'] }}</span></a>
-      <a class="users grotesk-mono-bold" href="{{ route('admin.users.index') }}">Users</a>
+      <a class="exhibitions" href="{{ route('exhibits.index') }}">Exhibitions</a>
+      <a class="pending-approval" href="{{ route('admin.items.workspace', ['status' => 'in_review']) }}">Pending Approval <span class="workspace-count">{{ $statusCounts['in_review'] }}</span></a>
+      <a class="users" href="{{ route('admin.users.index') }}">Users</a>
     @endif
   </nav>
 
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4 pb-2">
-    <h1 class="grotesk-mono-bold fs-lg mb-0">Archive</h1>
+    <h1 class="fs-lg mb-0">Archive</h1>
     <div class="d-flex flex-wrap gap-2">
-      @if(Auth::user()->isAdmin())<a href="{{ route('export.index') }}" class="bg-blue admin-btn letters-spaced text-white fs-sm grotesk-mono-reg px-4 py-3 rounded-2 text-decoration-none">DOWNLOAD</a>@endif
-      @can('create', App\Models\Item::class)<a href="{{ route('items.create') }}" class="bg-purple admin-btn letters-spaced text-white fs-sm grotesk-mono-reg px-4 py-3 rounded-2 text-decoration-none">UPLOAD</a>@endcan
+      @if(Auth::user()->isAdmin())<a href="{{ route('export.index') }}" class="admin-btn bg-blue text-white text-decoration-none">Download</a>@endif
+      @can('create', App\Models\Item::class)<a href="{{ route('items.create') }}" class="admin-btn bg-purple text-white text-decoration-none">Upload</a>@endcan
     </div>
   </div>
 
@@ -28,7 +28,7 @@
     </div>
     <div class="col-12 col-md-4">
       <label for="workspace-status" class="visually-hidden">Status</label>
-      <select id="workspace-status" name="status" class="status-filter grotesk-mono-reg w-100 rounded-2 py-2">
+      <select id="workspace-status" name="status" class="status-filter w-100 rounded-2 py-2">
         @foreach(['draft' => 'Draft', 'in_review' => 'Pending Approval', 'published' => 'Published', 'archived' => 'Archived'] as $value => $label)
           <option value="{{ $value }}" @selected($status === $value)>{{ $label }} ({{ $statusCounts[$value] }})</option>
         @endforeach
@@ -36,7 +36,7 @@
     </div>
     <div class="col-12 col-md-3">
       <label for="workspace-collection" class="visually-hidden">Collection</label>
-      <select id="workspace-collection" name="collection_id" class="status-filter grotesk-mono-reg w-100 rounded-2 py-2">
+      <select id="workspace-collection" name="collection_id" class="status-filter w-100 rounded-2 py-2">
         <option value="">All Collections</option>
         @foreach($collections as $collection)<option value="{{ $collection->id }}" @selected(request('collection_id') == $collection->id)>{{ $collection->title }}</option>@endforeach
       </select>
