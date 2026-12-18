@@ -14,7 +14,7 @@
   <section class="hero home-hero">
     <img class="hero-img" src="{{ \App\Support\Theme::asset('assets/hero-bg.png') }}" alt="">
     <div class="hero-text-wrap">
-      <h1 class="fs-head mb-2">Oral Histories Project</h1>
+      <h1 class="home-hero-title fs-head text-uppercase mb-2">Oral Histories Project</h1>
       <p class="hero-subtitle mb-0 letters-spaced text-uppercase ">The stories of Sing Sing Prison</p>
     </div>
     <img class="hero-paper" src="{{ \App\Support\Theme::asset('assets/hero-paper.png') }}" alt="">

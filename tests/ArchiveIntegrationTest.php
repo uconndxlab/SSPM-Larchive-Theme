@@ -55,6 +55,46 @@ class ArchiveIntegrationTest extends TestCase
         return json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
     }
 
+    public function test_public_collections_show_previews_and_scope_story_cards_to_the_collection(): void
+    {
+        Storage::fake('local');
+        $cover = 'collection-covers/voices.png';
+        Storage::disk('local')->put($cover, 'cover');
+        $description = implode(' ', array_fill(0, 35, 'History')).' The rest of the description.';
+        $collection = Collection::create([
+            'title' => 'Museum voices',
+            'slug' => 'museum-voices',
+            'status' => 'published',
+            'visibility' => 'public',
+            'description' => $description,
+            'cover_image' => $cover,
+        ]);
+        Collection::create(['title' => 'Draft collection', 'slug' => 'draft-collection', 'status' => 'draft', 'visibility' => 'public']);
+        Collection::create(['title' => 'Members collection', 'slug' => 'members-collection', 'status' => 'published', 'visibility' => 'authenticated']);
+        Collection::create(['title' => 'Empty collection', 'slug' => 'empty-collection', 'status' => 'published', 'visibility' => 'public']);
+        $story = $this->item(['title' => 'Museum story', 'collection_id' => $collection->id]);
+        $draft = $this->item(['title' => 'Unpublished story', 'collection_id' => $collection->id, 'status' => 'draft']);
+        $hidden = $this->item(['title' => 'Hidden story', 'collection_id' => $collection->id, 'visibility' => 'hidden']);
+        $this->item(['title' => 'Unrelated story']);
+
+        $this->get(route('collections.index'))->assertOk()
+            ->assertSee('collection-directory-card')->assertSee($collection->title)->assertSee('1 story')
+            ->assertSee(route('collections.cover', $collection))->assertSee(route('collections.show', $collection))
+            ->assertSee('History…')->assertDontSee('The rest of the description.')
+            ->assertSee('No published stories')
+            ->assertDontSee('Draft collection')->assertDontSee('Members collection');
+
+        $page = $this->get(route('collections.show', $collection))->assertOk()->assertSee($description);
+        preg_match('#<script type="application/json" id="archive-data">(.*?)</script>#s', $page->getContent(), $matches);
+        $this->assertSame([$story->id], array_column(json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR), 'id'));
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->get(route('collections.index'))->assertOk()->assertSee('3 stories')->assertDontSee('Draft collection');
+        $preview = $this->get(route('collections.show', $collection))->assertOk();
+        preg_match('#<script type="application/json" id="archive-data">(.*?)</script>#s', $preview->getContent(), $matches);
+        $this->assertEqualsCanonicalizing([$story->id, $draft->id, $hidden->id], array_column(json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR), 'id'));
+    }
+
     public function test_home_uses_real_records_metadata_terms_and_safe_serialization(): void
     {
         $collection = Collection::create(['title' => 'Museum voices', 'slug' => 'voices']);
