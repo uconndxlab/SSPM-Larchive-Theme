@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'Larchive') }}</title>
+    <title>@yield('title_prefix'){{ config('app.name', 'Larchive') }}</title>
     <link rel="icon" href="{{ \App\Support\Theme::asset('assets/favicon.ico') }}">
 
     <!-- Bootstrap (local v5.3.8 from theme) -->
@@ -69,7 +69,8 @@
                 <div class="hamburg-popup position-absolute bg-white">
                     <div class="list-unstyled hamburg-menu mb-0 w-100">
                         <a tabindex="-1" class="w-100 h-100 d-block text-grey text-decoration-none fs-md-sm text-start px-4 py-2 pointer" href="{{ route('home') }}">Home</a>
-                        <a tabindex="-1" class="d-block text-grey text-decoration-none px-4 py-2" href="{{ route('items.index') }}">Full archive</a>
+                        <a tabindex="-1" class="d-block text-grey text-decoration-none px-4 py-2" href="{{ route('about') }}">About the Project</a>
+                        <a tabindex="-1" class="d-block text-grey text-decoration-none px-4 py-2" href="{{ route('items.index') }}">Full Archive</a>
                         <a tabindex="-1" class="d-block text-grey text-decoration-none px-4 py-2" href="{{ route('collections.index') }}">Collections</a>
                         <a tabindex="-1" class="d-block text-grey text-decoration-none px-4 py-2" href="{{ route('exhibits.index') }}">Exhibitions</a>
                         @guest
@@ -131,7 +132,7 @@
                             <li><a href="{{ route('home') }}#collections" class="footer-link">Full Archive</a></li>
                             <li><a href="{{ route('collections.index') }}" class="footer-link">Collections</a></li>
                             <li><a href="{{ route('exhibits.index') }}" class="footer-link">Exhibitions</a></li>
-                            <li><a href="#" class="footer-link">About The Project</a></li>
+                            <li><a href="{{ route('about') }}" class="footer-link">About the Project</a></li>
                             <li><a href="#" class="footer-link">Donate</a></li>
                             <li><a href="https://www.singsingprisonmuseum.org/contact.html" class="footer-link">Contact</a></li>
                             <li><a href="https://www.singsingprisonmuseum.org/" class="footer-link">Full SSPM Website</a></li>
