@@ -406,6 +406,119 @@ footer :is(a, button, input):focus-visible {
   letter-spacing: 5px;
 }
 
+/* About the oral histories project */
+.about-team {
+  background: var(--colors-grey-extralight);
+  padding-block: clamp(2rem, 4vw, 4rem) 2rem;
+}
+
+.about-opening,
+.about-profile {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: clamp(2rem, 7vw, 7rem);
+  align-items: center;
+}
+
+.about-opening {
+  padding-block: 2rem clamp(4rem, 7vw, 7rem);
+  font-size: var(--fs-md);
+}
+
+.about-opening h2 {
+  color: var(--colors-purple);
+  font-size: clamp(2.5rem, 4.8vw, 5rem);
+  letter-spacing: -.055em;
+  line-height: 1;
+  max-width: 10ch;
+  text-wrap: balance;
+}
+
+.about-project p {
+  max-width: 62ch;
+  line-height: 1.6;
+  margin-bottom: 1.4rem;
+}
+
+#project-team {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--colors-grey-mid);
+  font: 1rem/1.3 "Monument Grotesk Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  margin: 0;
+}
+
+#project-team::before {
+  content: "";
+  width: 3rem;
+  height: 4px;
+  background: var(--colors-yellow);
+}
+
+.about-profile {
+  padding-block: clamp(2.5rem, 5vw, 5rem);
+}
+
+.about-profile + .about-profile {
+  border-top: 1px solid var(--colors-grey-light);
+}
+
+.about-profile h3 {
+  font-size: var(--fs-xl);
+  letter-spacing: -.035em;
+  margin-bottom: 1rem;
+}
+
+.about-mark {
+  display: grid;
+  place-items: center;
+}
+
+.about-mark a {
+  width: min(85%, 20rem);
+}
+
+.about-mark img {
+  width: 100%;
+  max-height: 9rem;
+  object-fit: contain;
+}
+
+.about-mark span {
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--colors-purple);
+  background: var(--colors-purple-extra-light);
+  font: italic 5rem/1 "Monument Grotesk", sans-serif;
+  transform: rotate(-8deg);
+}
+
+@media (max-width: 767px) {
+  .about-opening, .about-profile {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .about-mark {
+    justify-items: start;
+  }
+
+  .about-mark a {
+    width: min(70%, 14rem);
+  }
+
+  .about-mark span {
+    width: 5rem;
+    font-size: 3rem;
+  }
+}
+
 .hero-paper {
   position: absolute;
   bottom: clamp(-3rem, -3vw, -1.5rem);
